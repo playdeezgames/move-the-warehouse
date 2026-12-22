@@ -1,6 +1,6 @@
 # Move the warehouse, not the guy: now in the browser
 
-*Draft for December 25, 2026 (not for the post: this line). Post type: Major update or launch. Waiting for the user's approval; posting it needs the user's yes on the day.*
+*Draft for December 25, 2026 (not for the post: this line). Post type: Major update or launch. Approved by the user December 22, 2026 ("Approve all three"); posting it still needs the user's yes on the day.*
 
 Sokoban (but you move the warehouse, not the guy) was made in C++ with SDL in 2022, for Windows. It has been rebuilt in Odin and WebAssembly, so it runs in the browser and there is nothing to download any more.
 

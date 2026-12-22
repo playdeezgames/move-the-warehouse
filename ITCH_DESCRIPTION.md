@@ -1,4 +1,4 @@
-<!-- DRAFT, December 22, 2026: waiting for the user's approval.
+<!-- Page copy and cover approved by the user December 22, 2026 ("Approve all three").
 Page: https://thegrumpygamedev.itch.io/tggd-sdldiscordjam1 (SDL Enthusiasts 1K members GameJam, 2022). Paste from the Latest version line down; nothing here is published by the repo.
 Page settings: kind HTML, played in browser, "Click to launch in fullscreen", mobile friendly, custom noun "Metaphor", AI disclosure Yes (Code; the page says No until the port ships), external link "Latest version (GitHub Pages)" to https://playdeezgames.github.io/move-the-warehouse/ . Remove the 2022 Windows download (the rule for ports). -->
 **Latest version:** https://playdeezgames.github.io/move-the-warehouse/
