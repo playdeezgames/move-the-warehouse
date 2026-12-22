@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Screenshot harness (not shipped): plays the real build, then copies its canvas here at 960 by 720 (twice
+     its size) for headless Chrome's --screenshot. tools/make_shots.sh serves it beside the build as
+     shot.html?scene=<name>. -->
+<html><head><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}
+iframe{position:absolute;left:1000px;top:0;width:1000px;height:860px;border:0}</style></head>
+<body><canvas id="out" width="960" height="720"></canvas>
+<script>
+const SOLUTION = "222122211111121111121212221222121121122211122211222112221212221222112212112221112221211212121111212221222112122211222122212211112221222122122211"; // as in game/game_test.odin
+const SCENES = { menu: "", start: "1", turned: "1" + SOLUTION.slice(0, 40), almost: "1" + SOLUTION.slice(0, -1), win: "1" + SOLUTION };
+localStorage.clear();
+const f = document.createElement("iframe");
+f.src = "index.html";
+const shoot = () => {
+  if (!f.contentWindow.eval("sheets && characters && true")) return setTimeout(shoot, 50);
+  for (const k of SCENES[new URLSearchParams(location.search).get("scene")]) f.contentWindow.eval("memory").exports.choose(k.charCodeAt(0));
+  const o = document.getElementById("out").getContext("2d");
+  o.imageSmoothingEnabled = false;
+  o.drawImage(f.contentWindow.document.getElementById("screen"), 0, 0, 960, 720);
+};
+f.onload = shoot;
+document.body.append(f);
+</script></body></html>

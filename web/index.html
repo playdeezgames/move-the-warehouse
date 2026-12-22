@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sokoban (but you move the warehouse, not the guy)</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #8a8a8a; font: 12px/1.4 monospace; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #choices { display: none; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; }
+  .touch #choices { display: flex; }
+  #choices button { min-height: 44px; padding: 0 12px; background: #000; color: #ff0; border: 1px solid #ff0; font: 14px monospace; touch-action: manipulation; }
+  footer { margin-top: 8px; text-align: center; max-width: 94vw; font-size: 11px; }
+  footer a { color: #ccc; }
+</style>
+</head>
+<body>
+<canvas id="screen" role="img"></canvas>
+<div id="choices"></div>
+<footer>
+  Sokoban (but you move the warehouse, not the guy) by TheGrumpyGameDev, for the SDL Enthusiasts 1K members GameJam (C++ and SDL, 2022). Rebuilt in Odin and WebAssembly in December 2026 by Claude, an AI agent (Claude Code), at the author's direction.<br>
+  Type a number and press Enter, or use the buttons on a touch screen. Put every $ on a dot. Yer place is kept in this browser.<br>
+  Font: <a href="https://mby.itch.io/dinobyte">DINOBYTE</a> by mby (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).<span class="ll-only" hidden> Feedback by LootLocker.</span><br>
+  <span class="ll-only" hidden><a href="#" id="feedback-link">Send feedback</a> &middot; </span><a href="https://thegrumpygamedev.itch.io/">itch.io</a> &middot; <a href="https://playdeezgames.github.io/oeuvre-of-splorr/">more games</a>
+</footer>
+<script src="odin.js?v=__BUILD__"></script>
+<script src="lootlocker.js?v=__BUILD__"></script>
+<script>
+// Feedback (the shared SPLORR!! LootLocker form, splorr/Tech/LootLocker.md in the vault). The link stays
+// hidden while LL_KEY is empty: no LootLocker game yet (creating one is the author's call).
+const LL_DOMAIN = "";
+const LL_KEY = "";
+const feedback = LL_KEY ? LootLocker({
+  domain: LL_DOMAIN, key: LL_KEY, version: "1.0.0", idKey: "move-the-warehouse:ll-player",
+}).feedbackDialog({ game: "Sokoban (but you move the warehouse, not the guy)" }) : null;
+if (feedback) {
+  document.querySelectorAll(".ll-only").forEach((el) => { el.hidden = false; });
+  document.getElementById("feedback-link").addEventListener("click", (e) => { e.preventDefault(); feedback.open(); });
+}
+</script>
+<script>
+  if (matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 0 && innerWidth < 768)) document.body.classList.add("touch");
+  const touch = document.body.classList.contains("touch");
+  // 80 by 45 cells of 6 by 8 pixels; touch screens get the left half, twice as big (nothing the game writes
+  // is wider than 31 cells). The canvas is a whole multiple of that, at least as big as it is shown,
+  // and the browser shrinks it smoothly.
+  const COLUMNS = 80, ROWS = 45, SHOWN = touch ? 40 : COLUMNS, CW = 6, CH = 8, W = SHOWN * CW, H = ROWS * CH;
+  const cv = document.getElementById("screen");
+  const ctx = cv.getContext("2d");
+  const list = document.getElementById("choices");
+  // In the order of `Color` in game/terminal.odin.
+  const COLORS = ["#000", "#0000aa", "#00aa00", "#aa0000", "#aaaaaa", "#ffff00", "#fff"];
+  let sheets = null, characters = null, colors = null;
+  const draw = () => {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    if (!sheets || !characters) return;
+    const s = cv.width / W;
+    ctx.imageSmoothingEnabled = false;
+    characters.forEach((c, i) => {
+      if (!c || c === 32 || i % COLUMNS >= SHOWN) return;
+      ctx.drawImage(sheets[colors[i]], (c % 16) * CW, (c >> 4) * CH, CW, CH,
+        (i % COLUMNS) * CW * s, Math.floor(i / COLUMNS) * CH * s, CW * s, CH * s);
+    });
+  };
+  const font = new Image();
+  font.onload = () => {
+    sheets = COLORS.map((color) => { // the sheet's ink, in each colour
+      const c = document.createElement("canvas");
+      c.width = font.width; c.height = font.height;
+      const x = c.getContext("2d");
+      x.drawImage(font, 0, 0);
+      x.globalCompositeOperation = "source-in";
+      x.fillStyle = color;
+      x.fillRect(0, 0, c.width, c.height);
+      return c;
+    });
+    draw();
+  };
+  font.src = "dbyte_1x.png?v=__BUILD__";
+
+  const fit = () => {
+    const room = document.querySelector("footer").offsetHeight + (touch ? 172 : 0) + 16;
+    const css = Math.max(0.5, Math.min(innerWidth / W, Math.max(innerHeight - room, innerHeight * 0.5) / H));
+    const s = Math.max(1, Math.ceil(css * (window.devicePixelRatio || 1) - 0.01));
+    cv.width = W * s; cv.height = H * s;
+    cv.style.width = W * css + "px"; cv.style.height = H * css + "px";
+    draw();
+  };
+  addEventListener("resize", fit);
+  fit();
+
+  const SAVE_KEY = "move-the-warehouse:save";
+  const memory = new odin.WasmMemoryInterface();
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || (feedback && feedback.isOpen) || !memory.exports || !memory.exports.type_key) return;
+    const onControl = e.target.closest && e.target.closest("a, button");
+    if (onControl && (e.key === "Enter" || e.key === " ")) return;
+    const key = e.key === "Enter" ? 10 : e.key === "Backspace" ? 8 : e.key.length === 1 ? e.key.charCodeAt(0) : 0;
+    if (!key || key > 126 || (key === 10 && e.repeat)) return;
+    e.preventDefault();
+    memory.exports.type_key(key);
+  });
+
+  odin.runWasm("game.wasm?v=__BUILD__", null, {
+    page: {
+      present: (ptr, colorPtr, cursor) => {
+        characters = new Uint8Array(memory.memory.buffer, ptr, COLUMNS * ROWS).slice();
+        colors = new Uint8Array(memory.memory.buffer, colorPtr, COLUMNS * ROWS).slice();
+        // For screen readers: the last screenful of text, without the drawing.
+        const last = Math.floor(cursor / COLUMNS), lines = [];
+        for (let r = Math.max(0, last - 9); r < last; r++) {
+          lines.push(String.fromCharCode(...characters.subarray(r * COLUMNS, (r + 1) * COLUMNS)).replace(/\0/g, " ").trim());
+        }
+        cv.setAttribute("aria-label", lines.filter(Boolean).join(". "));
+        draw();
+      },
+      clear_choices: () => { list.textContent = ""; },
+      add_choice: (key, ptr, len) => {
+        const button = document.createElement("button");
+        button.textContent = String.fromCharCode(key) + ") " + memory.loadString(ptr, len);
+        button.onclick = () => memory.exports.choose(key);
+        list.appendChild(button);
+      },
+      store_save: (ptr, len) => {
+        try { len ? localStorage.setItem(SAVE_KEY, memory.loadString(ptr, len)) : localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      },
+      fetch_save: (ptr, cap) => {
+        try {
+          const bytes = new TextEncoder().encode(localStorage.getItem(SAVE_KEY) || "");
+          if (bytes.length > cap) return 0;
+          new Uint8Array(memory.memory.buffer, ptr, bytes.length).set(bytes);
+          return bytes.length;
+        } catch (e) { return 0; }
+      },
+    },
+  }, memory);
+</script>
+</body>
+</html>
